@@ -71,6 +71,7 @@ const LAST = {
   'Инф. Технологии': '17.12',
   'Охрана окр. сред.': '19.12',
   'Охрана труда': '24.12',
+  'Тех. Электроника': '28.12',
 };
 
 // Доставленные пары: 'дд.мм': [пары]
@@ -106,12 +107,13 @@ const HOLIDAYS = {
   '07.01': { name: 'Рождество Христово (православное)' },
 };
 
-const SESSION_FROM = new Date(2027, 0, 4);
-const SESSION_TO = new Date(2027, 0, 10);
+// ОБНОВЛЕНО: Сессия перенесена на 5-11 января
+const SESSION_FROM = new Date(2027, 0, 5);
+const SESSION_TO = new Date(2027, 0, 11);
 
 // Первый понедельник семестра (неделя 1) и последний день календаря
 const START = new Date(2026, 9, 12);
-const END = new Date(2027, 0, 10);
+const END = new Date(2027, 0, 11); // ОБНОВЛЕНО: Конец семестра тоже сдвинулся на 11 число
 
 // Время пар: [начало, конец 1-й половины, начало 2-й половины, конец]
 const TIMES = [
@@ -264,9 +266,10 @@ function renderList(dir) {
 
   const hol = HOLIDAYS[k];
   if (hol) html += banner('hol', 'Праздничный день', hol.name + ', занятий нет', hol.img);
-  if (inSession(date)) html += banner('ses', 'Сессия', '4–10 января, обычных занятий нет');
+  // ОБНОВЛЕНО: Текст сессии 5-11 января
+  if (inSession(date)) html += banner('ses', 'Сессия', '5–11 января, обычных занятий нет');
 
-  // Линия-разделитель ставится ПОСЛЕ баннеров (или после заголовка, если баннеров нет)
+  // Линия-разделитель ставится ПОСЛЕ баннеров
   html += `<hr class="sep">`;
 
   const current = active.find((l) => isNow(l));
@@ -344,14 +347,6 @@ $('month').onchange = (e) => {
 swipe($('list'), stepDay);
 swipe($('days'), stepWeek);
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') $('sheet').hidden = true;
-  if ($('sheet').hidden && e.target.tagName !== 'SELECT') {
-    if (e.key === 'ArrowLeft') stepDay(-1);
-    if (e.key === 'ArrowRight') stepDay(1);
-  }
-});
-
 /* ---------- Свайп вниз для закрытия шторки ---------- */
 
 const sheet = $('sheet');
@@ -401,21 +396,25 @@ sheetBody.addEventListener('touchend', () => {
   if (delta > 100) {
     sheetBody.style.transform = 'translateY(100%)';
     sheet.style.opacity = '0';
-    setTimeout(closeSheet, 250); //
+    setTimeout(closeSheet, 250);
   } else {
     sheetBody.style.transform = 'translateY(0)';
     sheet.style.opacity = '1';
   }
 });
 
+// Единые обработчики кнопок и клавиш
 $('close').onclick = closeSheet;
 sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
 document.addEventListener('keydown', (e) => { 
   if (e.key === 'Escape') closeSheet(); 
+  if (sheet.hidden && e.target.tagName !== 'SELECT') {
+    if (e.key === 'ArrowLeft') stepDay(-1);
+    if (e.key === 'ArrowRight') stepDay(1);
+  }
 });
 
 $('info').onclick = () => { $('sheet').hidden = false; };
-
 
 window.addEventListener('hashchange', () => {
   const d = parseHash();
