@@ -255,7 +255,7 @@ h1 {
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  margin: 0 0 0 0; /* убрали отступ снизу, линия теперь отдельным элементом */
+  margin: 0 0 0 0;
 }
 .dayhead h2 {
   margin: 0;
@@ -417,10 +417,10 @@ h1 {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: center; /* Текст по центру по вертикали */
+  justify-content: center;
   gap: 4px;
   min-height: 92px;
-  margin-top: 16px; /* Отступ от заголовка */
+  margin-top: 16px;
   margin-bottom: 0;
   padding: 16px 18px;
   border-radius: var(--r);
@@ -438,7 +438,7 @@ h1 {
 }
 
 .banner.img {
-  justify-content: flex-end; /* Для картинки текст внизу */
+  justify-content: flex-end;
   min-height: 200px;
   background: #000;
   color: #fff;
@@ -555,24 +555,38 @@ h1 {
 .times tr.sep td      { font-size: 13px; font-style: italic; }
 .times tr:last-child td { border-bottom: 0; }
 
-.hint { color: var(--mut); font-size: 13px; margin: 16px 0 0; line-height: 1.5; }
-
-.deadlines {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 10px;
+/* Новый стильный список для дедлайнов */
+.deadlines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  margin-top: 12px;
+}
+.dl-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--panel-solid);
+  padding: 12px 14px;
+}
+.dl-name {
   font-size: 14px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.dl-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--acc);
+  background: var(--acc-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
   font-variant-numeric: tabular-nums;
 }
-.deadlines td {
-  padding: 9px 6px;
-  border-bottom: 1px solid var(--line);
-  color: var(--mut);
-}
-.deadlines td:first-child  { color: var(--fg); font-weight: 600; }
-.deadlines td:nth-child(2) { color: var(--fg); white-space: nowrap; font-weight: 500; }
-.deadlines tr.sep td      { font-size: 13px; font-style: italic; }
-.times tr:last-child td { border-bottom: 0; }
 
 .hint { color: var(--mut); font-size: 13px; margin: 16px 0 0; line-height: 1.5; }
 
