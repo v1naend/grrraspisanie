@@ -65,7 +65,7 @@ const DEL = { '27.10': 'Ист.', '29.10': 'Ист.' };
 
 // Последнее занятие по предмету: 'начало названия': 'дд.мм' (этот день ещё включительно).
 const LAST = {
-  'Астрономия': '11.12',
+  'Астрономия': '04.12',
   'Общая физика': '15.12',
   'ТЭЦ': '17.12',
   'Инф. Технологии': '17.12',
@@ -98,6 +98,15 @@ const ADD = {
   '29.12': [L(1, 2, 'Инженерная графика', '317, 319')],
 };
 
+/* --- Экзамены --- 
+   Формат: E('Предмет', 'Время начала – Время конца', 'Аудитория')
+*/
+const E = (name, time, room = '') => ({ name, time, room, st: 'exam' });
+const EXAM = {
+  '05.01': [E('ТЭЦ', '09:00 - 13:00', '206')],
+  '11.01': [E('Охрана труда', '09:00 - 13:00', '211')],
+};
+
 // Праздничные дни Беларуси (img – необязательная картинка на фон)
 const HOLIDAYS = {
   '07.11': { name: 'День Октябрьской революции', img: 'img/lenin.jpg' },
@@ -107,15 +116,12 @@ const HOLIDAYS = {
   '07.01': { name: 'Рождество Христово (православное)' },
 };
 
-// ОБНОВЛЕНО: Сессия перенесена на 5-11 января
-const SESSION_FROM = new Date(2027, 0, 5);
+const SESSION_FROM = new Date(2027, 0, 4);
 const SESSION_TO = new Date(2027, 0, 11);
 
-// Первый понедельник семестра (неделя 1) и последний день календаря
 const START = new Date(2026, 9, 12);
-const END = new Date(2027, 0, 11); // ОБНОВЛЕНО: Конец семестра тоже сдвинулся на 11 число
+const END = new Date(2027, 0, 11); 
 
-// Время пар: [начало, конец 1-й половины, начало 2-й половины, конец]
 const TIMES = [
   ['08:00', '08:45', '08:55', '09:40'],
   ['09:55', '10:40', '10:50', '11:35'],
@@ -143,6 +149,10 @@ const idx = (d) => Math.round((d - START) / DAY);
 const key = (d) => p2(d.getDate()) + '.' + p2(d.getMonth() + 1);
 const fromKey = (k) => { const [dd, mm] = k.split('.').map(Number); return new Date(mm >= 7 ? 2026 : 2027, mm - 1, dd); };
 const ended = (name, d) => Object.keys(LAST).some((p) => name.startsWith(p) && d > fromKey(LAST[p]));
+const isLast = (name, d) => {
+  const k = key(d);
+  return Object.keys(LAST).some((p) => name.startsWith(p) && LAST[p] === k);
+};
 const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 const same = (a, b) => a.getTime() === b.getTime();
 const clamp = (d) => (d < START ? START : d > END ? END : d);
@@ -157,16 +167,27 @@ function span(l) {
   return l.h === 2 ? [t[0], t[3]] : l.h === 0 ? [t[0], t[1]] : [t[2], t[3]];
 }
 
+function getTime(l) {
+  if (l.time) {
+    const parts = l.time.split(/[-–]/).map(s => s.trim());
+    return [parts[0], parts[1] || ''];
+  }
+  return span(l);
+}
+
 function lessonsFor(d) {
   const n = idx(d), w = Math.floor(n / 7), dow = n % 7;
-  if (dow === 6 || inSession(d)) return [];
   const k = key(d);
+  
+  if (EXAM[k]) return EXAM[k].map(x => ({ ...x, st: 'exam' })).sort((a, b) => hm(getTime(a)[0]) - hm(getTime(b)[0]));
+  if (dow === 6 || inSession(d)) return [];
+  
   const list = (w % 2 ? WEEK_B : WEEK_A)[dow].filter((x) => !ended(x.name, d)).map((x) => ({ ...x, st: '' }));
   const del = DEL[k];
   if (del) list.forEach((x) => { if (x.name.startsWith(del)) x.st = 'del'; });
   (ADD[k] || []).forEach((x) => list.push({ ...x, st: 'add' }));
   if (HOLIDAYS[k]) list.forEach((x) => { x.st = 'hol'; });
-  return list.sort((a, b) => hm(span(a)[0]) - hm(span(b)[0]));
+  return list.sort((a, b) => hm(getTime(a)[0]) - hm(getTime(b)[0]));
 }
 
 /* ---------- Состояние ---------- */
@@ -212,10 +233,10 @@ function renderDays() {
     let dot = '';
     if (!out) {
       if (HOLIDAYS[k]) dot = 'bad';
-      else if (inSession(d)) dot = 'ses';
+      else if (inSession(d) && !EXAM[k]) dot = 'ses';
       else {
         const ls = lessonsFor(d);
-        if (ls.some((x) => x.st === 'add')) dot = 'ok';
+        if (ls.some((x) => x.st === 'add' || x.st === 'exam')) dot = 'ok';
         else if (ls.some((x) => x.st === 'del')) dot = 'bad';
       }
     }
@@ -228,19 +249,29 @@ function renderDays() {
 function isNow(l) {
   if (!date || !same(date, todayDate())) return false;
   const t = new Date().getHours() * 60 + new Date().getMinutes();
-  const [a, b] = span(l).map(hm);
-  return t >= a && t <= b;
+  const [a, b] = getTime(l);
+  const start = hm(a);
+  const end = b ? hm(b) : start + 90;
+  return t >= start && t <= end;
 }
 
 function card(l, i) {
-  const [a, b] = span(l);
+  const [a, b] = getTime(l);
   const room = l.room === 'с/з' ? 'спортзал' : l.room ? 'ауд. ' + l.room : (l.st === 'add' ? 'аудитория не указана' : '');
-  const meta = [room, l.h === 2 ? '' : '45 мин'].filter(Boolean).join(' · ');
-  const badge = { add: '<span class="badge ok">доставлено</span>', del: '<span class="badge bad">отмена</span>', hol: '<span class="badge bad">праздник</span>' }[l.st] || '';
+
+  const isExam = l.st === 'exam';
+  const meta = [room, isExam || l.h === 2 ? '' : '45 мин'].filter(Boolean).join(' · ');
+  
+  const badge = { add: '<span class="badge ok">доставлено</span>', del: '<span class="badge bad">отмена</span>', hol: '<span class="badge bad">праздник</span>', exam: '<span class="badge exam">экзамен</span>' }[l.st] || '';
   const teach = TEACH[l.name];
-  const now = isNow(l) && (l.st === '' || l.st === 'add') ? ' now' : '';
-  return `<div class="row${now}" style="--i:${i}"><div class="time"><b>${a}</b><span>${b}</span></div>` +
-    `<article class="card ${l.st}" style="--h:${hue(l.name)}"><div class="ct"><h3>${l.name}</h3>${badge}</div>` +
+  const now = isNow(l) && (l.st === '' || l.st === 'add' || l.st === 'exam') ? ' now' : '';
+  
+  const isLastLesson = isLast(l.name, date) && (l.st === '' || l.st === 'add');
+  const lastBadge = isLastLesson ? '<span class="badge last">🏁 последняя</span>' : '';
+
+  return `<div class="row${now}" style="--i:${i}"><div class="time"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</div>` +
+    `<article class="card ${l.st}" style="--h:${hue(l.name)}">` +
+    `<div class="ct"><h3>${l.name}</h3><div class="badges">${lastBadge}${badge}</div></div>` +
     (meta ? `<p class="meta">${meta}</p>` : '') +
     (teach ? `<p class="teach">${teach}</p>` : '') +
     `</article></div>`;
@@ -253,11 +284,15 @@ function banner(kind, title, sub, img) {
 function renderList(dir) {
   const k = key(date), dow = idx(date) % 7;
   const ls = lessonsFor(date);
-  const active = ls.filter((x) => x.st === '' || x.st === 'add');
+  const active = ls.filter((x) => x.st === '' || x.st === 'add' || x.st === 'exam');
+  
   let sub = '';
   if (active.length) {
-    const first = Math.min(...active.map((x) => hm(span(x)[0])));
-    const last = Math.max(...active.map((x) => hm(span(x)[1])));
+    const first = Math.min(...active.map((x) => hm(getTime(x)[0])));
+    const last = Math.max(...active.map((x) => {
+      const [a, b] = getTime(x);
+      return b ? hm(b) : hm(a) + 90;
+    }));
     const f = (m) => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
     sub = `${active.length} ${plural(active.length)} · ${f(first)}–${f(last)}`;
   }
@@ -266,10 +301,13 @@ function renderList(dir) {
 
   const hol = HOLIDAYS[k];
   if (hol) html += banner('hol', 'Праздничный день', hol.name + ', занятий нет', hol.img);
-  // ОБНОВЛЕНО: Текст сессии 5-11 января
-  if (inSession(date)) html += banner('ses', 'Сессия', '5–11 января, обычных занятий нет');
+  
+  if (inSession(date) && !EXAM[k]) {
+    html += banner('ses', 'Сессия', '4–11 января, обычных занятий нет');
+  } else if (inSession(date) && EXAM[k]) {
+    html += banner('ses', 'Сессия', '4–11 января, экзамены');
+  }
 
-  // Линия-разделитель ставится ПОСЛЕ баннеров
   html += `<hr class="sep">`;
 
   const current = active.find((l) => isNow(l));
@@ -283,7 +321,7 @@ function renderList(dir) {
 
   let prevEnd = null, i = 0;
   ls.forEach((l) => {
-    const [a, b] = span(l);
+    const [a, b] = getTime(l);
     if (prevEnd) {
       BREAKS.forEach(([f, t, icon, label]) => {
         if (hm(prevEnd) <= hm(f) && hm(a) >= hm(t)) {
@@ -377,7 +415,6 @@ sheetBody.addEventListener('touchmove', (e) => {
   currentY = e.touches[0].clientY;
   const delta = currentY - startY;
   
-  // Если тянем вниз (delta > 0)
   if (delta > 0) {
     if (e.cancelable) e.preventDefault(); 
     sheetBody.style.transform = `translateY(${delta}px)`;
@@ -403,7 +440,6 @@ sheetBody.addEventListener('touchend', () => {
   }
 });
 
-// Единые обработчики кнопок и клавиш
 $('close').onclick = closeSheet;
 sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
 document.addEventListener('keydown', (e) => { 
@@ -420,8 +456,6 @@ window.addEventListener('hashchange', () => {
   const d = parseHash();
   if (d) go(d);
 });
-
-/* ---------- Старт: открываем сегодняшний день ---------- */
 
 go(parseHash() || todayDate(), 0);
 

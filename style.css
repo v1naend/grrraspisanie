@@ -618,3 +618,30 @@ h1 {
     pointer-events: none;
   }
 }
+
+/* ===== Экзамены и бейдж последней пары ===== */
+.badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.badge.last {
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-size: 10px;
+}
+
+.card.exam {
+  border-color: var(--ses);
+  border-left-color: var(--ses);
+  background: linear-gradient(135deg, var(--ses-bg), transparent 55%), var(--card);
+}
+
+.badge.exam {
+  background: var(--ses-bg);
+  color: var(--ses);
+  text-transform: uppercase;
+}

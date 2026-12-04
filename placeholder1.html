@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>СИСТЕМА: ОБНОВЛЕНИЕ</title>
+<style>
+  @font-face {
+    font-family: 'MBASliceMono';
+    src: url('MBA-Slice-Mono-Regular.otf') format('opentype'); 
+    font-weight: normal;
+    font-style: normal;
+  }
+
+  :root {
+    --bg: #000000;
+    --text: #ffffff;
+    --text-mut: #666;
+    --grid: rgba(255, 255, 255, 0.04);
+    --mono: "Courier New", Courier, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px;
+    overflow: hidden;
+    position: relative;
+    
+    /* Легкое мерцание всего экрана (CRT Flicker) */
+    animation: flicker 8s infinite;
+  }
+
+  @keyframes flicker {
+    0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+    20%, 22%, 24%, 55% { opacity: 0.85; }
+  }
+
+  /* Фоновая сетка */
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 20px 20px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Эффект ползущей полосы (Rolling Bar) */
+  .crt-roll {
+    position: fixed;
+    top: -20%;
+    left: 0;
+    width: 100%;
+    height: 15%;
+    background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.05), transparent);
+    z-index: 9;
+    pointer-events: none;
+    animation: roll 6s linear infinite;
+  }
+
+  @keyframes roll {
+    0% { top: -20%; }
+    100% { top: 120%; }
+  }
+
+  /* Эффект старых мониторов (сканлайны) */
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.4));
+    background-size: 100% 4px;
+    z-index: 10;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  /* Верхняя и нижняя панели (HUD) */
+  .hud {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text-mut);
+    z-index: 2;
+    text-transform: uppercase;
+  }
+  .hud-top { margin-top: calc(10px + env(safe-area-inset-top)); }
+  .hud-bottom { margin-bottom: 40px; } /* Отступ снизу для бегущей строки */
+
+  /* Центральный блок */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 360px;
+    z-index: 2;
+    position: relative;
+  }
+
+  /* Декоративные уголки по краям экрана */
+  .main-content::before, .main-content::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--text-mut);
+    pointer-events: none;
+    opacity: 0.3;
+  }
+  .main-content::before { top: 10%; left: -10px; border-right: none; border-bottom: none; }
+  .main-content::after { bottom: 10%; right: -10px; border-left: none; border-top: none; }
+
+  /* Контейнер гифки */
+  .loader-box {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .loader-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: screen;
+    -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 70%);
+    mask-image: radial-gradient(circle at center, black 40%, transparent 70%);
+    filter: contrast(1.1) brightness(1.2) drop-shadow(0 0 30px rgba(255, 255, 255, 0.15));
+  }
+
+  /* Пиксельный металлический заголовок */
+  .title-pixel {
+    font-family: 'MBASliceMono', var(--mono);
+    font-size: 44px;
+    line-height: 1.1;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+    text-align: center;
+    
+    /* Градиент под металл */
+    background: linear-gradient(to bottom, #ffffff 0%, #a3a3a3 40%, #444444 50%, #888888 60%, #ffffff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    
+    /* Легкая объемная тень */
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,0.8));
+  }
+
+  /* Терминальное окно */
+  .terminal {
+    border: 1px solid #333;
+    background: rgba(10,10,10,0.8);
+    padding: 20px;
+    position: relative;
+    width: 100%;
+    text-align: left;
+    backdrop-filter: blur(5px);
+  }
+  
+  .terminal::before {
+    content: 'DATA_STREAM';
+    position: absolute;
+    top: -8px;
+    left: 16px;
+    background: var(--bg);
+    padding: 0 6px;
+    font-size: 10px;
+    color: var(--text-mut);
+    letter-spacing: 1.5px;
+  }
+
+  .terminal p {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #b0b0b0;
+    margin-bottom: 16px;
+  }
+
+  /* Полоса загрузки */
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: #111;
+    border: 1px solid #333;
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: #fff;
+    width: 0%;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    animation: load-progress 4s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+  }
+
+  @keyframes load-progress {
+    0% { width: 10%; }
+    50% { width: 45%; }
+    100% { width: 75%; }
+  }
+
+  .status-text {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-mut);
+    text-transform: uppercase;
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 13px;
+    background-color: #fff;
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+    margin-left: 4px;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* ===== БЕГУЩАЯ СТРОКА ===== */
+  .ticker-wrap {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #050505;
+    border-top: 1px solid #333;
+    border-bottom: 1px solid #333;
+    padding: 8px 0;
+    overflow: hidden;
+    z-index: 5;
+    /* Учитываем безопасную зону iPhone */
+    margin-bottom: env(safe-area-inset-bottom); 
+  }
+
+  .ticker {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 11px;
+    color: #888;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    animation: marquee 25s linear infinite;
+  }
+  
+  .ticker span { color: #fff; margin: 0 10px; }
+
+  @keyframes marquee {
+    0% { transform: translateX(100vw); }
+    100% { transform: translateX(-100%); }
+  }
+
+  /* Адаптация под маленькие экраны */
+  @media (max-height: 700px) {
+    .loader-box { width: 160px; height: 160px; margin-bottom: 16px; }
+    .title-pixel { font-size: 32px; margin-bottom: 16px; }
+    .terminal { padding: 14px; }
+    .hud-bottom { margin-bottom: 32px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="grid-bg"></div>
+  <div class="crt-roll"></div>
+  <div class="scanlines"></div>
+
+  <header class="hud hud-top">
+    <span>[ SYS_STATUS: OFFLINE ]</span>
+    <span>v1.2.4 // 2026</span>
+  </header>
+
+  <main class="main-content">
+    <div class="loader-box">
+      <img src="img/loader.gif" alt="Core">
+    </div>
+
+    <div class="title-pixel">ОБНОВЛЕНИЕ</div>
+    
+    <div class="terminal">
+      <p>
+        Семестр окончен. Пересборка расписания и синхронизация данных.<br>
+        Ожидайте.<span class="cursor"></span>
+      </p>
+      
+      <div class="progress-bar">
+        <div class="progress-fill"></div>
+      </div>
+      <div class="status-text">
+        <span>FETCHING_DATA...</span>
+        <span>AWAIT</span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="hud hud-bottom">
+    <span>СЕМЕСТР // ЗАВЕРШЕН</span>
+    <span>SCHEDULE LAB</span>
+  </footer>
+
+  <!-- Бегущая строка -->
+  <div class="ticker-wrap">
+    <div class="ticker">
+      [ SYSTEM_WARN ] Расписание не найдено <span>///</span> 
+      [ MSG ] Наслаждайтесь каникулами <span>///</span> 
+      [ DATA ] Ожидание нового семестра <span>///</span> 
+      [ SYSTEM_WARN ] Расписание не найдено <span>///</span> 
+      [ MSG ] Не забывайте достаточно спать <span>///</span> 
+      [ DATA ] Ожидание нового семестра <span>///</span>
+	  [ SYSTEM_WARN ] Расписание не найдено <span>///</span> 
+      [ MSG ] Мы все доживём до 4 курса <span>///</span> 
+      [ DATA ] Ожидание нового семестра <span>///</span> 
+      [ SYSTEM_WARN ] Расписание не найдено <span>///</span> 
+      [ MSG ] Удачи в следующем году <span>///</span> 
+      [ DATA ] Ожидание нового семестра <span>///</span>
+    </div>
+  </div>
+
+</body>
+</html>
