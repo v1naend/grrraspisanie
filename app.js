@@ -67,11 +67,11 @@ const DEL = { '27.10': 'Ист.', '29.10': 'Ист.' };
 const LAST = {
   'Астрономия': '04.12',
   'Общая физика': '15.12',
-  'ТЭЦ': '17.12',
   'Инф. Технологии': '17.12',
   'Сетевые технологии': '18.12',
   'Охрана окр. сред.': '19.12',
   'Тех. Электроника': '21.12',
+  'ТЭЦ': '22.12',
   'Охрана труда': '24.12',
   'Ист. Бел. Государственности': '29.12',
   'Инженерная графика': '29.12',
@@ -97,19 +97,21 @@ const ADD = {
   '11.12': [HIST5],
   '16.12': [L(4, 2, 'Сетевые технологии', '104')],
   '17.12': [OT(2, '308')],
-  '18.12': [L(1, 0, 'Иностранный язык (2 группа)', '213, 216')],
-  '22.12': [L(1, 2, 'Инженерная графика', '317, 319')],
+  '18.12': [L(2, 2, 'Инженерная графика', '317, 319')],
   '23.12': [OT(0, '211')],
   '29.12': [L(1, 2, 'Инженерная графика', '317, 319')],
 };
 
-/* --- Экзамены --- 
+/* --- Экзамены и консультации --- 
    Формат: E('Предмет', 'Время начала – Время конца', 'Аудитория')
 */
 const E = (name, time, room = '') => ({ name, time, room, st: 'exam' });
+const C = (name, time, room = '') => ({ name, time, room, st: 'consult' });
 const EXAM = {
-  '05.01': [E('ТЭЦ', '09:00 - 13:00', '206')],
-  '11.01': [E('Охрана труда', '09:00 - 13:00', '211')],
+  '05.01': [C('Консультация по ТЭЦ', '10:00', '210')],
+  '06.01': [E('ТЭЦ', '11:00 - 14:00', '207')],
+  '09.01': [C('Консультация по Охране труда', '10:00', '201')],
+  '11.01': [E('Охрана труда', '08:00 - 13:00', '119')],
 };
 
 // Праздничные дни Беларуси (img – необязательная картинка на фон)
@@ -121,7 +123,7 @@ const HOLIDAYS = {
   '07.01': { name: 'Рождество Христово (православное)' },
 };
 
-const SESSION_FROM = new Date(2027, 0, 4);
+const SESSION_FROM = new Date(2027, 0, 5);
 const SESSION_TO = new Date(2027, 0, 11);
 
 const START = new Date(2026, 9, 12);
@@ -184,7 +186,7 @@ function lessonsFor(d) {
   const n = idx(d), w = Math.floor(n / 7), dow = n % 7;
   const k = key(d);
   
-  if (EXAM[k]) return EXAM[k].map(x => ({ ...x, st: 'exam' })).sort((a, b) => hm(getTime(a)[0]) - hm(getTime(b)[0]));
+  if (EXAM[k]) return EXAM[k].map(x => ({ ...x, st: x.st || 'exam' })) .sort((a, b) => hm(getTime(a)[0]) - hm(getTime(b)[0]));
   if (dow === 6 || inSession(d)) return [];
   
   const list = (w % 2 ? WEEK_B : WEEK_A)[dow].filter((x) => !ended(x.name, d)).map((x) => ({ ...x, st: '' }));
@@ -241,7 +243,7 @@ function renderDays() {
       else if (inSession(d) && !EXAM[k]) dot = 'ses';
       else {
         const ls = lessonsFor(d);
-        if (ls.some((x) => x.st === 'add' || x.st === 'exam')) dot = 'ok';
+        if (ls.some((x) => x.st === 'add' || x.st === 'exam' || x.st === 'consult')) dot = 'ok';
         else if (ls.some((x) => x.st === 'del')) dot = 'bad';
       }
     }
@@ -264,12 +266,18 @@ function card(l, i) {
   const [a, b] = getTime(l);
   const room = l.room === 'с/з' ? 'спортзал' : l.room ? 'ауд. ' + l.room : (l.st === 'add' ? 'аудитория не указана' : '');
 
-  const isExam = l.st === 'exam';
+  const isExam = l.st === 'exam' || l.st === 'consult';
   const meta = [room, isExam || l.h === 2 ? '' : '45 мин'].filter(Boolean).join(' · ');
   
-  const badge = { add: '<span class="badge ok">доставлено</span>', del: '<span class="badge bad">отмена</span>', hol: '<span class="badge bad">праздник</span>', exam: '<span class="badge exam">экзамен</span>' }[l.st] || '';
+  const badge = { 
+  add: '<span class="badge ok">доставлено</span>', 
+  del: '<span class="badge bad">отмена</span>', 
+  hol: '<span class="badge bad">праздник</span>', 
+  exam: '<span class="badge exam">экзамен</span>',
+  consult: '<span class="badge consult">консультация</span>',
+}[l.st] || '';  
   const teach = TEACH[l.name];
-  const now = isNow(l) && (l.st === '' || l.st === 'add' || l.st === 'exam') ? ' now' : '';
+  const now = isNow(l) && (l.st === '' || l.st === 'add' || l.st === 'exam' || l.st === 'consult') ? ' now' : '';
   
   const isLastLesson = isLast(l.name, date) && (l.st === '' || l.st === 'add');
   const lastBadge = isLastLesson ? '<span class="badge last">🏁 последняя</span>' : '';
@@ -289,7 +297,7 @@ function banner(kind, title, sub, img) {
 function renderList(dir) {
   const k = key(date), dow = idx(date) % 7;
   const ls = lessonsFor(date);
-  const active = ls.filter((x) => x.st === '' || x.st === 'add' || x.st === 'exam');
+  const active = ls.filter((x) => x.st === '' || x.st === 'add' || x.st === 'exam' || x.st === 'consult');
   
   let sub = '';
   if (active.length) {
@@ -308,10 +316,10 @@ function renderList(dir) {
   if (hol) html += banner('hol', 'Праздничный день', hol.name + ', занятий нет', hol.img);
   
   if (inSession(date) && !EXAM[k]) {
-    html += banner('ses', 'Сессия', '4–11 января, обычных занятий нет');
+    html += banner('ses', 'Сессия', '5–11 января, обычных занятий нет');
   } else if (inSession(date) && EXAM[k]) {
-    html += banner('ses', 'Сессия', '4–11 января, экзамены');
-  }
+  html += banner('ses', 'Сессия', '5–11 января, экзамены и консультации');
+}
 
   html += `<hr class="sep">`;
 

@@ -634,13 +634,13 @@ h1 {
   font-size: 10px;
 }
 
-.card.exam {
+.card.exam, .card.consult {
   border-color: var(--ses);
   border-left-color: var(--ses);
   background: linear-gradient(135deg, var(--ses-bg), transparent 55%), var(--card);
 }
 
-.badge.exam {
+.badge.exam, .badge.consult {
   background: var(--ses-bg);
   color: var(--ses);
   text-transform: uppercase;
